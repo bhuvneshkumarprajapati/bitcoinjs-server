@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 
 var fs = require('fs');
-var util = require('util');
 var path = require('path');
-var Step = require('step');
-var logger = require('../lib/logger');
 var childProcess = require('child_process');
 
 var args = process.argv.slice(2);
 var command = args.shift();
 
-if (!command) {
+if (!command || command === "--help" || command === "-h") {
   command = "help";
+}
+
+// Keep help available before the legacy dependencies are installed.
+if (command !== "help") {
+  var Step = require('step');
+  var logger = require('../lib/logger');
 }
 
 var usage = "usage: bitcoinjs <command> [<args>] ...\n" +
@@ -21,7 +24,7 @@ var usage = "usage: bitcoinjs <command> [<args>] ...\n" +
   "  start      Run bitcoinjs-server as a managed daemon\n" +
   "  stop       Stop bitcoinjs-server daemon\n" +
   "  restart    Restart bitcoinjs-server daemon\n" +
-  "  list       List currently runnning daemon instances\n" +
+  "  list       List currently running daemon instances\n" +
   "  db-reset   Reset the database\n" +
   "  db-drop    Drop the database\n" +
   "  bch-import Import block chain from dump\n" +
@@ -282,17 +285,17 @@ case "help":
     } else if (~["run", "db-reset", "db-drop", "test"].indexOf(args[0])) {
       sh("man", [path.resolve(__dirname, '../man/'+args[0]+'.1')]);
     } else {
-      logger.error("No help section found for '"+args[0]+"'");
+      console.error("No help section found for '"+args[0]+"'");
       process.exit(1);
     }
   } else {
-    util.puts(usage);
+    process.stdout.write(usage);
   }
   break;
 
 default:
   logger.error("Unknown command: '"+command+"'");
-  util.puts(usage);
+  process.stdout.write(usage);
 }
 
 function isExecutable(path) {
