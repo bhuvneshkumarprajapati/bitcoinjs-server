@@ -33,7 +33,7 @@ assert.strictEqual(settings.Settings.getDefaultHome(), path.join('/os', '.bitcoi
 
 function Settings() {
   this.homedir = 'default-home';
-  this.network = { port: 8333 };
+  this.network = { port: 8333, initialPeers: ['seed'], forcePeers: ['fixed'] };
   this.jsonrpc = { port: 8432 };
 }
 
@@ -65,3 +65,33 @@ assert.strictEqual(read(1234, 65536).network.port, 1234);
   assert.strictEqual(errors.length, 2);
 });
 assert.strictEqual(read(1234, 65536).jsonrpc.port, 8432);
+
+options = { config: config, addnode: ['extra'], forcenode: ['persist'] };
+var network = init.getConfig().network;
+assert.deepStrictEqual(network.initialPeers, ['seed', 'extra']);
+assert.deepStrictEqual(network.forcePeers, ['fixed', 'persist']);
+
+function Peer(host) { this.host = host; }
+var PeerManager = load('lib/peermanager.js', {
+  events: require('events'), net: {}, './logger': {},
+  './peer': { Peer: Peer }, './connection': {}
+}, {}).PeerManager;
+
+function enabledPeers(connect) {
+  network.connect = connect;
+  network.noListen = true;
+  network.bootstrap = [];
+  var manager = new PeerManager({ cfg: { network: network } });
+  manager.pingStatus = function () {};
+  manager.enable();
+  return manager;
+}
+function hosts(peers) {
+  return Array.from(peers, function (peer) { return peer.host; });
+}
+var manager = enabledPeers('p2p');
+assert.deepStrictEqual(hosts(manager.peers), ['seed', 'extra']);
+assert.deepStrictEqual(hosts(manager.forcePeers), ['fixed', 'persist']);
+var offline = enabledPeers('none');
+assert.strictEqual(offline.peers.length, 0);
+assert.strictEqual(offline.forcePeers.length, 0);
