@@ -24,6 +24,28 @@ vows.describe('Bitcoin Utils').addBatch({
     }
   },
 
+  'Buffer formatting': {
+    topic: "010203040506070809101112",
+    'defaults to ten bytes when the limit is omitted': function (topic) {
+      var buffer = Util.decodeHex(topic);
+      assert.equal(Util.formatBuffer(buffer), '01020304050607080910...');
+      assert.equal(buffer.toHex(), topic);
+    },
+    'uses the same limit for null': function (topic) {
+      assert.equal(Util.formatBuffer(Util.decodeHex(topic), null),
+                   '01020304050607080910...');
+    },
+    'does not truncate when the buffer is shorter than the default': function () {
+      assert.equal(Util.formatBuffer(Util.decodeHex('010203')), '010203');
+    },
+    'retains explicit limits and zero for the full buffer': function (topic) {
+      var buffer = Util.decodeHex(topic);
+      assert.equal(Util.formatBuffer(buffer, 2), '0102...');
+      assert.equal(Util.formatBuffer(buffer, 0), topic);
+      assert.equal(Util.formatBuffer(buffer, 20), topic);
+    }
+  },
+
   'Difficulty bits': {
     topic: 0x1b0404cb,
     'can be converted to a target': function (topic) {
