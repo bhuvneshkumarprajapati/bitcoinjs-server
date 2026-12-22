@@ -100,6 +100,29 @@ try {
   assert.match(result.stderr, /fixture failure/);
   if (process.platform !== 'win32') {
     // Limit PATH to the temporary directory. Never invoke real database tools.
+    var dump = path.join(root, 'dump');
+    fs.mkdirSync(dump);
+    fs.writeFileSync(path.join(dump, 'existing'), 'keep');
+    assert.strictEqual(run(['bch-export']).status, 1);
+    assert.strictEqual(fs.readFileSync(path.join(dump, 'existing'), 'utf8'), 'keep');
+    fs.unlinkSync(path.join(dump, 'existing'));
+    fs.rmdirSync(dump);
+
+    var dumpTool = path.join(root, 'mongodump');
+    fs.writeFileSync(dumpTool, '#!/bin/sh\nexit 2\n', { mode: 493 });
+    assert.strictEqual(run(['bch-export']).status, 1);
+    fs.rmdirSync(dump);
+    fs.writeFileSync(dumpTool, '#!/bin/sh\n/bin/mkdir -p "$6/bitcoin" && echo "$4" > "$6/bitcoin/$4.bson"\n');
+    fs.writeFileSync(path.join(root, 'bzip2'), '#!/bin/sh\n/bin/mv "$1" "$1.bz2"\n', { mode: 493 });
+    assert.strictEqual(run(['bch-export']).status, 0);
+    assert.ok(!fs.existsSync(dump));
+    assert.strictEqual(run(['bch-export']).status, 1);
+    ['blocks', 'transactions'].forEach(function (name) {
+      var backup = path.join(root, name + '.bson.bz2');
+      assert.strictEqual(fs.readFileSync(backup, 'utf8').trim(), name);
+      fs.unlinkSync(backup);
+    });
+
     var database = path.join(root, 'blocks.bson');
     var archive = database + '.bz2';
     var unrelated = path.join(root, 'accounts.bson');
