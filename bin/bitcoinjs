@@ -58,7 +58,7 @@ case "start":
   }
   // Finally, we'll add the start action to the beginning
   args.unshift("start");
-  sh(__dirname + "/../node_modules/forever/bin/forever", args);
+  runForever(args);
   break;
 
 case "stop":
@@ -71,7 +71,7 @@ case "status":
     args.push(path.resolve(__dirname, '../daemon/start.js'));
   }
   args.unshift(command);
-  sh(__dirname + "/../node_modules/forever/bin/forever", args);
+  runForever(args);
   break;
 
 case "rpc":
@@ -280,6 +280,23 @@ case "help":
 default:
   console.error("Unknown command: '"+command+"'\n" + usage);
   process.exit(1);
+}
+
+function runForever(args) {
+  var script = path.resolve(__dirname, '../node_modules/forever/bin/forever');
+  if (!fs.existsSync(script)) {
+    console.error("Cannot find forever. Install the project dependencies first.");
+    process.exit(1);
+  }
+  var manager = childProcess.spawn(process.execPath, [script].concat(args),
+                                   { stdio: 'inherit' });
+  manager.on('error', function (err) {
+    console.error("Cannot start forever: " + err.message);
+    process.exit(1);
+  });
+  manager.on('close', function (code) {
+    process.exit(code === null ? 1 : code);
+  });
 }
 
 function showManual(topic) {
