@@ -1,7 +1,7 @@
 var vows = require('vows'),
     assert = require('assert');
 
-var Binary = require('binary');
+var Binary = require('../lib/binary');
 var bignum = require('bignum');
 
 var Util = require('../lib/util');
@@ -10,6 +10,27 @@ var logger = require('../lib/logger');
 logger.disable();
 
 vows.describe('Bitcoin Utils').addBatch({
+  'CompactSize integer boundaries': {
+    'use the shortest encoding and report its exact size': function () {
+      [
+        [0, '00'],
+        [252, 'fc'],
+        [253, 'fdfd00'],
+        [65535, 'fdffff'],
+        [65536, 'fe00000100'],
+        [65537, 'fe01000100'],
+        [4294967295, 'feffffffff'],
+        [4294967296, 'ff0000000001000000']
+      ].forEach(function (example) {
+        var put = Binary.put();
+        put.varint(example[0]);
+        var bytes = put.buffer();
+        assert.equal(bytes.toString('hex'), example[1]);
+        assert.equal(Util.getVarIntSize(example[0]), bytes.length);
+      });
+    }
+  },
+
   'A Bitcoin address': {
     topic: "12c6DSiU4Rq3P4ZxziKxzrL5LmMBrzjrJX",
     'is decoded correctly': function (topic) {
