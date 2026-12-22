@@ -121,26 +121,30 @@ The library entry point is [lib/bitcoin.js](lib/bitcoin.js).
 
 # Upgrading
 
-When upgrading BitcoinJS it is a good idea to reset its
-database:
-
-``` sh
-bitcoinjs db-drop
-```
-
-This won't be necessary once BitcoinJS is more stable, but for
-now new versions often break database compatibility, so it's easiest
-to just reset it.
-
+Database formats may differ between versions. Stop the daemon and back up
+your data before upgrading. Test the new version on a disposable copy.
+The `bitcoinjs db-drop` command deletes the database. Only use it if you
+intend to discard that data and have verified the target database.
 
 # Contributing
 
-Create a branch for your change. For a bug fix, include a regression test
+Read the [contribution guide](CONTRIBUTING.md) and create a branch for your change. For a bug fix, include a regression test
 and describe how to reproduce the problem in your pull request.
 
 ## Tests
 
-From the repository root, with development dependencies installed, run
+Run the standalone CLI checks from a clean checkout with modern Node.js
+(tested with Node.js 24). No dependency installation is needed.
+
+```sh
+npm run test:cli
+```
+
+These checks cover help output and test runner behavior using temporary
+fixtures. They do not start the daemon or access a Bitcoin database.
+
+For the full legacy suite, install the development dependencies in the
+[legacy build environment](#working-from-source) and run
 
 ```sh
 npm test
