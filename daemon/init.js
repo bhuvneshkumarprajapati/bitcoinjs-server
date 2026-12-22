@@ -1,4 +1,3 @@
-var util = require('util');
 var path = require('path');
 var yanop = require('yanop');
 var fs = require('fs');
@@ -11,6 +10,10 @@ var logger = require('../lib/logger');
 var Settings = require('../lib/settings').Settings;
 
 var mods = [];
+
+function validPort(port) {
+  return port >= 0 && port <= 65535 && port % 1 === 0;
+}
 
 var getConfig = exports.getConfig = function getConfig(initConfig) {
   if ("object" !== typeof initConfig) {
@@ -150,7 +153,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
       require.resolve(configPath);
 
       logger.info('Automatically created config file');
-      util.puts(
+      console.log(
         "\n" +
           "| BitcoinJS created a new default config file at:\n" +
           "| " + targetConfigPath + "\n" +
@@ -158,7 +161,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
           "| Please edit it to suit your requirements, for example to enable JSON-RPC.\n".bold);
     } catch (e) {
       logger.error('Unable to automatically create config file!');
-      util.puts(
+      console.error(
         "\n" +
           "| BitcoinJS was unable to locate or create a config file at:\n" +
           "| " + targetConfigPath + "\n" +
@@ -175,7 +178,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
   var cfg;
   try {
     cfg = global.cfg = new Settings();
-    cfg.homedir = homeDir;
+    if (homeDir) cfg.homedir = homeDir;
     var returnedCfg = require(configPath);
 
     if (returnedCfg instanceof Settings) {
@@ -221,7 +224,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
   }
   if (opts.port) {
     opts.port = +opts.port;
-    if (opts.port > 65535 || opts.port < 0) {
+    if (!validPort(opts.port)) {
       logger.error('Invalid port setting: "'+opts.port+'"');
     } else {
       cfg.network.port = opts.port;
@@ -237,7 +240,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
   }
   if (opts.rpcport) {
     opts.rpcport = +opts.rpcport;
-    if (opts.port > 65535 || opts.port < 0) {
+    if (!validPort(opts.rpcport)) {
       logger.error('Invalid port setting: "'+opts.rpcport+'"');
     } else {
       cfg.jsonrpc.port = opts.rpcport;
