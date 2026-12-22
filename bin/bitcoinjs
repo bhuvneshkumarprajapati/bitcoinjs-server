@@ -265,9 +265,9 @@ case "make-man":
 case "help":
   if (args.length >= 1) {
     if (args[0] == "bitcoinjs" || args[0] == "help") {
-      sh("man", [path.resolve(__dirname, '../man/bitcoinjs.1')]);
+      showManual("bitcoinjs");
     } else if (~["run", "db-reset", "db-drop", "test"].indexOf(args[0])) {
-      sh("man", [path.resolve(__dirname, '../man/'+args[0]+'.1')]);
+      showManual(args[0]);
     } else {
       console.error("No help section found for '"+args[0]+"'");
       process.exit(1);
@@ -280,6 +280,30 @@ case "help":
 default:
   console.error("Unknown command: '"+command+"'\n" + usage);
   process.exit(1);
+}
+
+function showManual(topic) {
+  var page = path.resolve(__dirname, '../man/' + topic + '.1');
+  var viewer = childProcess.spawn('man', [page], { stdio: 'inherit' });
+  var failed = false;
+  viewer.on('error', function (err) {
+    failed = true;
+    if (err.code !== 'ENOENT') {
+      console.error("Cannot open manual: " + err.message);
+      process.exit(1);
+    }
+    var source = path.resolve(__dirname, '../doc/' + topic + '.md');
+    fs.readFile(source, 'utf8', function (readError, text) {
+      if (readError) {
+        console.error("Cannot read help for " + topic + ": " + readError.message);
+        process.exit(1);
+      }
+      process.stdout.write(text);
+    });
+  });
+  viewer.on('close', function (code) {
+    if (!failed && code !== 0) process.exit(code === null ? 1 : code);
+  });
 }
 
 function sh(command, args, opts, callback) {
