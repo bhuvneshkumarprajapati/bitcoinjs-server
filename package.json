@@ -15,7 +15,8 @@
 
   "scripts": {
     "install": "node-waf configure build",
-    "test": "vows --spec test/*.js"
+    "test": "vows --spec test/*.js",
+    "test:cli": "node test/cli/help.js && node test/cli/runner.js"
   },
 
   "engines": {
