@@ -127,10 +127,25 @@ case "test":
   break;
 
 case "setup":
-  var npm = require('npm');
-  process.chdir(path.resolve(__dirname, "../mods/", process.argv[process.argv.length - 1]));
-  sh("npm",
-     ["install"]);
+  var mods = path.resolve(__dirname, '../mods');
+  var mod = args[0];
+  if (args.length !== 1 || !mod || mod === '.' || mod === '..' ||
+      path.basename(mod) !== mod) {
+    console.error('Usage: bitcoinjs setup <mod>');
+    process.exit(1);
+  }
+  var modDir = path.join(mods, mod);
+  if (!fs.existsSync(path.join(modDir, 'package.json'))) {
+    console.error('Missing package.json for mod: ' + mod);
+    process.exit(1);
+  }
+  process.chdir(modDir);
+  runTool('npm', ['install'], function (err) {
+    if (err) {
+      console.error(err.message);
+      process.exit(1);
+    }
+  });
   break;
 
 case "make-man":
@@ -139,12 +154,13 @@ case "make-man":
   var Ronn = require('ronn').Ronn;
   var docsPath = path.resolve(__dirname, '../doc/');
   var roffPath = path.resolve(__dirname, '../man/');
-  path.exists(roffPath, function (exists) {
+  fs.exists(roffPath, function (exists) {
     if (!exists) {
       fs.mkdirSync(roffPath, 0777);
     }
     fs.readdirSync(docsPath)
       .forEach(function (file) {
+        if (!/\.md$/.test(file) || !fs.statSync(path.join(docsPath, file)).isFile()) return;
         var ronn = new Ronn(fs.readFileSync(docsPath + '/' + file));
         var roff = ronn.roff();
         fs.writeFileSync(roffPath + '/' + file.replace(/\.md$/, '.1'),
@@ -314,28 +330,3 @@ function showManual(topic) {
     if (!failed && code !== 0) process.exit(code === null ? 1 : code);
   });
 }
-
-function sh(command, args, opts, callback) {
-  if ("function" === typeof args) {
-    callback = args;
-    args = [];
-    opts = {};
-  }
-  if ("function" === typeof opts) {
-    callback = opts;
-    opts = {};
-  }
-  if ("object" !== typeof opts) {
-    opts = {};
-  }
-  if (!Array.isArray(args)) {
-    args = [];
-  }
-
-  opts.customFds = [0, 1, 2];
-
-  var proc = require('child_process').spawn(command, args, opts);
-  if ("function" === typeof callback) {
-    proc.on('exit', callback);
-  }
-};
