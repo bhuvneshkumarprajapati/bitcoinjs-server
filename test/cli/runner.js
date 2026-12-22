@@ -74,6 +74,34 @@ try {
   assert.strictEqual(result.status, 9);
   assert.match(result.stderr, /failure/);
 
+  result = run(['setup']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /Usage: bitcoinjs setup/);
+  assert.strictEqual(run(['setup', 'missing']).status, 1);
+  if (process.platform !== 'win32') {
+    var mod = path.join(root, 'mods', 'example');
+    fs.mkdirSync(mod, { recursive: true });
+    fs.writeFileSync(path.join(mod, 'package.json'), '{}');
+    var npmStub = path.join(root, 'npm');
+    fs.writeFileSync(npmStub, '#!/bin/sh\ntest "$1" = install && test -f package.json\n',
+                     { mode: 493 });
+    assert.strictEqual(run(['setup', 'example']).status, 0);
+    fs.writeFileSync(npmStub, '#!/bin/sh\nexit 2\n');
+    assert.strictEqual(run(['setup', 'example']).status, 1);
+  }
+
+  var docs = path.join(root, 'doc');
+  fs.mkdirSync(docs);
+  fs.writeFileSync(path.join(docs, 'example.md'), 'example');
+  fs.writeFileSync(path.join(docs, 'ignore.txt'), 'ignore');
+  fs.mkdirSync(path.join(docs, 'directory.md'));
+  fs.writeFileSync(path.join(root, 'node_modules', 'ronn.js'),
+    'exports.Ronn = function (input) { this.roff = function () { return input; }; };');
+  assert.strictEqual(run(['make-man']).status, 0);
+  assert.strictEqual(run(['make-man']).status, 0);
+  assert.deepStrictEqual(fs.readdirSync(path.join(root, 'man')), ['example.1']);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'man', 'example.1'), 'utf8'), 'example');
+
   // Stub RPC dependencies so these tests never contact a server.
   fs.mkdirSync(path.join(root, 'daemon'));
   fs.copyFileSync(path.resolve(__dirname, '../../daemon/rpccli.js'),
