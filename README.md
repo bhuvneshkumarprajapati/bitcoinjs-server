@@ -1,7 +1,5 @@
 # BitcoinJS Server
 
-[![Build Status](https://secure.travis-ci.org/bitcoinjs/bitcoinjs-server.png?branch=master)](http://travis-ci.org/bitcoinjs/bitcoinjs-server)
-
 This is an implementation of a Bitcoin node in Node.js. It is intended
 as a powerful alternative to the standard bitcoind that ships with the
 original client.
@@ -21,12 +19,8 @@ against it.
 
 # Documentation
 
-Please visit the [BitcoinJS Server
-Wiki](https://github.com/bitcoinjs/bitcoinjs-server/wiki) on Github
-for documentation.
-
-There is also a built-in documentation system which you can access by
-running `bitcoinjs help`.
+See the [command reference](man/bitcoinjs.1) and [run options](man/run.1).
+After installation, use `bitcoinjs help` to list available commands.
 
 
 # Installation
@@ -37,8 +31,9 @@ running `bitcoinjs help`.
 * [pkg-config](http://www.freedesktop.org/wiki/Software/pkg-config)
 * [Node.js](https://github.com/joyent/node) 0.8.2+
 
-Node.js should be compiled manually based on the latest stable
-release.
+The [build script](package.json) uses the legacy `node-waf` tool.
+The version listed above is the historical minimum. Compatibility with
+current Node.js releases has not been verified.
 
 ### LevelDB
 
@@ -53,27 +48,23 @@ server. This can be done using any method.
 
 Note that we don't recommend using MongoDB. We see BitcoinJS as a
 special purpose database server, so having a general purpose database
-server behind introduces tremendous overhead. For more information on
-how to query BitcoinJS in LevelDB mode, please refer to the wiki.
+server behind introduces tremendous overhead.
 
 
-## Installation
+## Working from source
 
-Once you have all prerequisites, this one-liner will install the
-latest version straight from NPM:
+To work on this repository, clone it and install the dependencies in a
+legacy development environment with `node-waf` available.
 
-``` sh
-# Install BitcoinJS Server globally
-sudo npm install bitcoinjs -g
+```sh
+git clone https://github.com/bhuvneshkumarprajapati/bitcoinjs-server.git
+cd bitcoinjs-server
+npm install
 ```
 
-Please refer to the wiki for detailed [installation
-instructions](https://github.com/bitcoinjs/bitcoinjs-server/wiki/Installation).
-
-If you run into problems, please take a look at the "Troubleshooting"
-section below or go to
-[Issues](https://github.com/bitcoinjs/bitcoinjs-server/issues) to open
-a new ticket.
+If the native build fails, see [Troubleshooting](#troubleshooting).
+Use `node ./bin/bitcoinjs` in place of `bitcoinjs` in the examples below
+when running from the checkout.
 
 # Usage
 
@@ -92,16 +83,12 @@ bitcoinjs help
 ```
 
 
-## Uninstall
+## Uninstalling a global installation
 
-``` sh
-# Remove the database
-bitcoinjs db-drop
-
-# Uninstall the software
-sudo npm uninstall bitcoinjs -g
-```
-
+If you previously installed `bitcoinjs` globally with npm, remove it with
+`npm uninstall -g bitcoinjs`. The source checkout does not require a
+global installation. The `bitcoinjs db-drop` command deletes the database
+and is not required to uninstall the package.
 
 ## Logging
 
@@ -129,9 +116,7 @@ module/library. In most cases it's best to use the daemon via RPC. But
 sometimes you need the extra control that comes with directly linking
 to the code.
 
-For details on developing with BitcoinJS as a library, take a
-look at the Developer Guide on the
-[wiki](https://github.com/bitcoinjs/bitcoinjs-server/wiki).
+The library entry point is [lib/bitcoin.js](lib/bitcoin.js).
 
 
 # Upgrading
@@ -148,14 +133,21 @@ now new versions often break database compatibility, so it's easiest
 to just reset it.
 
 
-# Tests
+# Contributing
 
-To run the test suite, please install [Vows](http://vowsjs.org) and
-run the following command:
+Create a branch for your change. For a bug fix, include a regression test
+and describe how to reproduce the problem in your pull request.
 
-``` sh
-vows test/*.js --spec
+## Tests
+
+From the repository root, with development dependencies installed, run
+
+```sh
+npm test
 ```
+
+This runs the Vows suite defined in [package.json](package.json).
+Include the Node.js version and test results in your pull request.
 
 # Status
 
@@ -169,8 +161,6 @@ currently lacks:
 On top of that, it could use a lot more documentation, test
 cases and general bug fixing across the board.
 
-You can find more information on the Issues tab on Github.
-
 # Troubleshooting
 
 ## Native module missing
@@ -182,7 +172,7 @@ If you see this error:
 This happens when the native components of BitcoinJS are not compiled
 yet.
 
-Go to the `bitcoinjs` folder and run:
+Go to the repository root and run:
 
 ``` sh
 node-waf configure build
@@ -190,8 +180,7 @@ node-waf configure build
 
 # License
 
-This product is free and open-source software released under the MIT
-license.
+This product is free and open-source software released under the [MIT license](LICENSE.txt).
 
 # Credits
 
