@@ -14,12 +14,10 @@ bitcoinjs <command> [args]
 .fi
 .
 .SH "DESCRIPTION"
-bitcoinjs is the command line toold for bitcoinjs\-server\. It\'s made up
-of modules, similar to the way git or npm are set up\.
-.
-.P
-It\'s main job at the moment is running and controlling the
-bitcoinjs\-server daemon\.
+Use \fBbitcoinjs\fR to run and manage the BitcoinJS daemon\.
+Run \fBbitcoinjs \-\-help\fR for a command summary or
+\fBbitcoinjs help <command>\fR for a bundled manual\.
+If \fBman\fR is unavailable, the CLI prints the Markdown source\.
 .
 .SH "USAGE"
 .
@@ -30,21 +28,19 @@ run\fR\|\.
 .
 .IP "\(bu" 4
 start:
-Start BitcoinJS as a daemon in the background\. See \fBbitcoinjs help
-start\fR\|\.
+Start BitcoinJS as a daemon in the background\.
 .
 .IP "\(bu" 4
 stop:
-Stop the BitcoinJs daemon\. See \fBbitcoinjs help stop\fR\|\.
+Stop the BitcoinJS daemon\.
 .
 .IP "\(bu" 4
 restart:
-Restart BitcoinJS daemon\. See \fBbitcoinjs help restart\fR\|\.
+Restart BitcoinJS daemon\.
 .
 .IP "\(bu" 4
 list:
-List currently running instances of BitcoinJS\. See \fBbitcoinjs help
-list\fR\|\.
+List currently running instances of BitcoinJS\.
 .
 .IP "\(bu" 4
 db\-reset
@@ -57,19 +53,16 @@ because the allocated hard drive space is being freed up\. See \fBbitcoinjs help
 .
 .IP "\(bu" 4
 bch\-import
-Import the block chain from data files\. See \fBbitcoinjs help
-bch\-import\fR\|\.
+Import the block chain from data files\.
 .
 .IP "\(bu" 4
 bch\-export
 Export the block chain data from the database into a series of dump
-files\. See \fBbitcoinjs help bch\-export\fR\|\.
+files\.
 .
 .IP "\(bu" 4
 test:
-Executes the BitcoinJS unit tests, powered by VowsJS\. By default the
-\-\-spec format is used\. Other available formats are XUnit, JSON and
-dot matrix\. See \fBbitcoinjs help test\fR\|\.
+Runs the Vows suite with the supplied options\. See \fBbitcoinjs help test\fR\|\.
 .
 .IP "\(bu" 4
 setup:
@@ -79,9 +72,9 @@ bitcoinjs installation for information on what mods are available\.
 .IP "" 0
 .
 .SH "BUGS"
-When you find issues or to request new features, please report them:
+Report bugs or request features here:
 .
 .IP "\(bu" 4
-web: \fIhttps://github\.com/bitcoinjs/bitcoinjs\-server/issues\fR
+web: \fIhttps://github\.com/bhuvneshkumarprajapati/bitcoinjs\-server/issues\fR
 .
 .IP "" 0
