@@ -73,6 +73,31 @@ try {
   result = run(['stop']);
   assert.strictEqual(result.status, 9);
   assert.match(result.stderr, /failure/);
+
+  // Stub RPC dependencies so these tests never contact a server.
+  fs.mkdirSync(path.join(root, 'daemon'));
+  fs.copyFileSync(path.resolve(__dirname, '../../daemon/rpccli.js'),
+                  path.join(root, 'daemon', 'rpccli.js'));
+  result = run(['rpc']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /Usage: bitcoinjs rpc/);
+
+  fs.mkdirSync(path.join(root, 'lib'));
+  fs.writeFileSync(path.join(root, 'lib', 'logger.js'), 'exports.error = console.error;');
+  fs.writeFileSync(path.join(root, 'daemon', 'init.js'),
+    'exports.getConfig = function () { return { jsonrpc: { password: "fixture" } }; };');
+  fs.writeFileSync(path.join(root, 'node_modules', 'jsonrpc2.js'),
+    'exports.Client = function () {}; ' +
+    'exports.Client.prototype.call = function (method, params, done) {' +
+    '  if (method === "fail") return done(new Error("fixture failure"));' +
+    '  done(null, params);' +
+    '};');
+  result = run(['rpc', 'echo', '42', 'true', 'hello']);
+  assert.strictEqual(result.status, 0);
+  assert.strictEqual(result.stdout, require('util').inspect([42, true, 'hello']) + '\n');
+  result = run(['rpc', 'fail']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /fixture failure/);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
