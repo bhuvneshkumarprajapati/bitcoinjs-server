@@ -52,6 +52,27 @@ try {
   ]);
   fs.writeFileSync(local, 'process.exit(3);');
   assert.strictEqual(run(['test']).status, 3);
+
+  result = run(['status']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /Cannot find forever/);
+
+  var manager = path.join(root, 'node_modules', 'forever', 'bin', 'forever');
+  var daemon = path.join(root, 'daemon', 'start.js');
+  fs.mkdirSync(path.dirname(manager), { recursive: true });
+  fs.writeFileSync(manager, 'console.log(JSON.stringify(process.argv.slice(2)));');
+  result = run(['start', '--silent', '--', '--testnet']);
+  assert.strictEqual(result.status, 0);
+  assert.deepStrictEqual(JSON.parse(result.stdout),
+                         ['start', '--silent', daemon, '--testnet']);
+  assert.deepStrictEqual(JSON.parse(run(['status']).stdout), ['list']);
+  ['stop', 'restart', 'list'].forEach(function (action) {
+    assert.deepStrictEqual(JSON.parse(run([action]).stdout), [action, daemon]);
+  });
+  fs.writeFileSync(manager, 'console.error("failure"); process.exit(9);');
+  result = run(['stop']);
+  assert.strictEqual(result.status, 9);
+  assert.match(result.stderr, /failure/);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
