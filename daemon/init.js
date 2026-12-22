@@ -206,7 +206,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
     cfg.network.initialPeers = cfg.network.initialPeers.concat(opts.addnode);
   }
   if (opts.forcenode.length) {
-    cfg.network.initialPeers = cfg.network.forcePeers.concat(opts.forcenode);
+    cfg.network.forcePeers = cfg.network.forcePeers.concat(opts.forcenode);
   }
   if (opts.connect) {
     if (opts.connect.indexOf(',') != -1) {
