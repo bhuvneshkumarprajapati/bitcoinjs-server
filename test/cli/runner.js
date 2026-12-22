@@ -98,6 +98,38 @@ try {
   result = run(['rpc', 'fail']);
   assert.strictEqual(result.status, 1);
   assert.match(result.stderr, /fixture failure/);
+  if (process.platform !== 'win32') {
+    // Limit PATH to the temporary directory. Never invoke real database tools.
+    var database = path.join(root, 'blocks.bson');
+    var archive = database + '.bz2';
+    var unrelated = path.join(root, 'accounts.bson');
+    var skipped = path.join(root, 'transactions.bson');
+    var restored = path.join(root, 'restore.log');
+    fs.writeFileSync(unrelated, 'accounts');
+    fs.writeFileSync(skipped, 'transactions');
+    fs.writeFileSync(archive, 'compressed');
+    fs.writeFileSync(database, 'original');
+    assert.strictEqual(run(['bch-import']).status, 1);
+    assert.strictEqual(fs.readFileSync(database, 'utf8'), 'original');
+    fs.unlinkSync(database);
+    assert.strictEqual(run(['bch-import']).status, 1);
+    fs.writeFileSync(path.join(root, 'bunzip2'),
+      '#!/bin/sh\ntest "$1" = --keep && test "$2" = blocks.bson.bz2 || exit 2\necho extracted > blocks.bson\n',
+      { mode: 493 });
+    var restore = path.join(root, 'mongorestore');
+    fs.writeFileSync(restore, '#!/bin/sh\nexit 4\n', { mode: 493 });
+    assert.strictEqual(run(['bch-import']).status, 1);
+    assert.ok(fs.existsSync(database));
+    fs.unlinkSync(database);
+    fs.writeFileSync(restore, '#!/bin/sh\necho "$@" > restore.log\n');
+    assert.strictEqual(run(['bch-import']).status, 0);
+    assert.strictEqual(fs.readFileSync(restored, 'utf8').trim(),
+      '--db bitcoin --collection blocks --drop --indexesLast blocks.bson');
+    assert.ok(!fs.existsSync(database));
+    assert.strictEqual(fs.readFileSync(archive, 'utf8'), 'compressed');
+    assert.strictEqual(fs.readFileSync(skipped, 'utf8'), 'transactions');
+    assert.strictEqual(fs.readFileSync(unrelated, 'utf8'), 'accounts');
+  }
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
