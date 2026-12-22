@@ -1,0 +1,57 @@
+// Run with node test/cli/runner.js on modern Node.js. No npm install needed.
+var assert = require('assert');
+var fs = require('fs');
+var path = require('path');
+var os = require('os');
+var spawnSync = require('child_process').spawnSync;
+var root = fs.mkdtempSync(path.join(os.tmpdir(), 'bitcoinjs cli '));
+var cli = path.join(root, 'bin', 'bitcoinjs');
+var dir = path.join(root, 'test');
+var local = path.join(root, 'node_modules', 'vows', 'bin', 'vows');
+
+function run(args) {
+  var result = spawnSync(process.execPath, [cli].concat(args), {
+    cwd: root, env: { PATH: root }, encoding: 'utf8', timeout: 5000
+  });
+  assert.ifError(result.error);
+  return result;
+}
+
+try {
+  fs.mkdirSync(path.dirname(cli));
+  fs.copyFileSync(path.resolve(__dirname, '../../bin/bitcoinjs'), cli);
+  fs.mkdirSync(dir);
+  var result = run(['unknown']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /Unknown command: 'unknown'/);
+  assert.match(result.stderr, /usage: bitcoinjs/);
+
+  result = run(['test']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /No JavaScript tests/);
+
+  fs.mkdirSync(path.join(dir, 'ignored.js'));
+  ['b.js', 'a.js', 'notes.txt'].forEach(function (name) {
+    fs.writeFileSync(path.join(dir, name), '');
+  });
+  result = run(['test']);
+  assert.strictEqual(result.status, 1);
+  assert.match(result.stderr, /Cannot start Vows/);
+
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(root, 'vows'), '#!/bin/sh\nexit 7\n', { mode: 493 });
+    assert.strictEqual(run(['test']).status, 7);
+  }
+
+  fs.mkdirSync(path.dirname(local), { recursive: true });
+  fs.writeFileSync(local, 'console.log(JSON.stringify(process.argv.slice(2)));');
+  result = run(['test', '--spec', '-m', 'two words']);
+  assert.strictEqual(result.status, 0);
+  assert.deepStrictEqual(JSON.parse(result.stdout), [
+    '--spec', '-m', 'two words', path.join(dir, 'a.js'), path.join(dir, 'b.js')
+  ]);
+  fs.writeFileSync(local, 'process.exit(3);');
+  assert.strictEqual(run(['test']).status, 3);
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}

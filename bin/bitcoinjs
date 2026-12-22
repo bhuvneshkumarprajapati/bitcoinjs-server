@@ -11,8 +11,8 @@ if (!command || command === "--help" || command === "-h") {
   command = "help";
 }
 
-// Keep help available before the legacy dependencies are installed.
-if (command !== "help") {
+// Only the database import and export commands use these dependencies.
+if (command === "bch-import" || command === "bch-export") {
   var Step = require('step');
   var logger = require('../lib/logger');
 }
@@ -204,51 +204,35 @@ case "verify":
   process.argv.splice(1, 2, path.resolve(__dirname, '../daemon/verify.js'));
   require("../daemon/verify");
   break;
-  break;
 
 case "test":
-  Step(
-    function findVows() {
-      var callback = this;
-      var vowsBin = path.resolve(__dirname, "../node_modules/vows/bin/vows");
-      var found = false;
-      
-      if (isExecutable(vowsBin)) {
-        callback(null, vowsBin);
-      } else {
-        childProcess.exec('which vows', function (err, vowsBin) {
-          if (err) {
-            callback(err);
-            return;
-          }
-          console.log('OUT', !!vowsBin, path.existsSync(vowsBin));
-          if (vowsBin && path.existsSync(vowsBin)) {
-            callback(null, vowsBin);
-          } else {
-            callback("Not found, please install using "
-                     + "'npm install -g vows'");
-          }
-        });
-      }
-    },
-    function executeTests(err, vowsBin) {
-      if (err) {
-        logger.error("Error loading vows: "+
-                     (err.stack ? err.stack : err.toString()));
-        return;
-      }
-      var testDir = path.resolve(__dirname, "../test/");
-      var testCases = fs.readdirSync(testDir);
-      args = testCases.map(function (p) {
-        if (p.substr(-3) !== '.js') return false;
-        return testDir + "/" + p;
-      });
-      args = args.filter(function (v) {
-        return v !== false;
-      });
-      sh(vowsBin, args);
-    }
-  );
+  var testDir = path.resolve(__dirname, "../test");
+  var testFiles = fs.readdirSync(testDir).sort().filter(function (name) {
+    return /\.js$/.test(name) && fs.statSync(path.join(testDir, name)).isFile();
+  }).map(function (name) {
+    return path.join(testDir, name);
+  });
+  if (!testFiles.length) {
+    console.error("No JavaScript tests found in " + testDir);
+    process.exit(1);
+  }
+
+  var localVows = path.resolve(__dirname, "../node_modules/vows/bin/vows");
+  var runner = "vows";
+  var runnerArgs = args.concat(testFiles);
+  if (fs.existsSync(localVows)) {
+    runner = process.execPath;
+    runnerArgs.unshift(localVows);
+  }
+  var tests = childProcess.spawn(runner, runnerArgs, { stdio: "inherit" });
+  tests.on("error", function (err) {
+    console.error("Cannot start Vows: " + err.message +
+                  ". Install the project development dependencies.");
+    process.exit(1);
+  });
+  tests.on("close", function (code) {
+    process.exit(code === null ? 1 : code);
+  });
   break;
 
 case "setup":
@@ -294,18 +278,9 @@ case "help":
   break;
 
 default:
-  logger.error("Unknown command: '"+command+"'");
-  process.stdout.write(usage);
+  console.error("Unknown command: '"+command+"'\n" + usage);
+  process.exit(1);
 }
-
-function isExecutable(path) {
-  try {
-    var stat = fs.lstatSync(path);
-    // TODO: Actually check the file permissions for +x
-    return true;
-  } catch (err) {}
-  return false;
-};
 
 function sh(command, args, opts, callback) {
   if ("function" === typeof args) {
