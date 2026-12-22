@@ -11,12 +11,6 @@ if (!command || command === "--help" || command === "-h") {
   command = "help";
 }
 
-// Only export uses these dependencies.
-if (command === "bch-export") {
-  var Step = require('step');
-  var logger = require('../lib/logger');
-}
-
 var usage = "usage: bitcoinjs <command> [<args>] ...\n" +
   "\n" +
   "The most commonly used commands are:\n" +
@@ -89,61 +83,7 @@ case "db-drop":
   break;
 
 case "bch-export":
-  var dumpPath = path.resolve('dump');
-  path.exists(dumpPath, function (exists) {
-    if (exists) {
-      logger.error('Temporary directory "dump" exists. Aborting.');
-      process.exit(1);
-    }
-    function dumpCollection(collection, callback) {
-      Step(
-        function dumpDatabase() {
-          logger.info('Dumping '+collection);
-          sh("mongodump",
-             ["--db", "bitcoin",
-              "--collection", collection,
-              "--out", "dump"],
-             // Quiet
-             { customFds: [-1, -1, -1] },
-             // Callback
-             this
-            );
-        },
-        function compressDatabase(err) {
-          if (err) throw err;
-          logger.info('Compressing '+collection);
-          sh("bzip2", ["dump/bitcoin/"+collection+".bson"], this);
-        },
-        function getStat(err) {
-          if (err) throw err;
-          fs.stat("dump/bitcoin/"+collection+".bson.bz2", this);
-        },
-        function moveData(err, stat) {
-          if (err) throw err;
-          var sizeMB = Math.round(stat.size / 1024 / 102.4) / 10;
-          logger.info('Stored '+collection+'.bson.bz2 ('+sizeMB+'MB)');
-          sh("mv", ["dump/bitcoin/"+collection+".bson.bz2",
-                    collection+".bson.bz2"], this);
-        },
-        callback
-      );
-    };
-
-    Step(
-      function doDumps() {
-        dumpCollection("blocks", this.parallel());
-        dumpCollection("transactions", this.parallel());
-      },
-      function cleanup(err) {
-        if (err) {
-          logger.error(err.stack ? err.stack : err.toString());
-
-          // Note: No return, we still want to clean up, even if it failed.
-        }
-        sh("rm", ["-r", "dump"]);
-      }
-    );
-  });
+  exportDumps();
   break;
 
 case "bch-import":
@@ -233,6 +173,69 @@ default:
   process.exit(1);
 }
 
+function runTool(name, args, next) {
+  var child = childProcess.spawn(name, args, { stdio: 'inherit' });
+  var reported = false;
+  child.on('error', function (err) {
+    reported = true;
+    next(err);
+  });
+  child.on('close', function (code) {
+    if (!reported) next(code === 0 ? null : new Error(name + ' failed: ' + code));
+  });
+}
+
+function exportDumps() {
+  var collections = ['blocks', 'transactions'];
+  var folder = path.resolve('dump');
+
+  function fail(err) {
+    console.error('Export failed: ' + err.message);
+    process.exit(1);
+  }
+
+  function exportNext() {
+    var collection = collections.shift();
+    if (!collection) {
+      // Keep any metadata or unexpected files left by the installed tools.
+      return fs.rmdir(path.join(folder, 'bitcoin'), function (err) {
+        if (err) return console.warn('Retained dump directory: ' + err.message);
+        fs.rmdir(folder, function (err) {
+          if (err) console.warn('Retained dump directory: ' + err.message);
+        });
+      });
+    }
+    var source = path.join(folder, 'bitcoin', collection + '.bson');
+    var archive = collection + '.bson.bz2';
+    runTool('mongodump', ['--db', 'bitcoin', '--collection', collection,
+            '--out', folder], function (err) {
+      if (err) return fail(err);
+      runTool('bzip2', [source], function (err) {
+        if (err) return fail(err);
+        // Publish without overwriting a backup created during the export.
+        fs.link(source + '.bz2', archive, function (err) {
+          if (err) return fail(err);
+          fs.unlink(source + '.bz2', function (err) {
+            if (err) return fail(err);
+            console.log('Stored ' + archive);
+            exportNext();
+          });
+        });
+      });
+    });
+  }
+
+  collections.forEach(function (name) {
+    if (fs.existsSync(name + '.bson.bz2')) {
+      fail(new Error('Refusing to overwrite ' + name + '.bson.bz2'));
+    }
+  });
+  fs.mkdir(folder, 0700, function (err) {
+    if (err) return fail(err);
+    exportNext();
+  });
+}
+
 function importDumps() {
   var remaining = 2;
   var failed = false;
@@ -243,18 +246,6 @@ function importDumps() {
       failed = true;
     }
     if (--remaining === 0 && failed) process.exit(1);
-  }
-
-  function runTool(name, args, next) {
-    var child = childProcess.spawn(name, args, { stdio: 'inherit' });
-    var reported = false;
-    child.on('error', function (err) {
-      reported = true;
-      next(err);
-    });
-    child.on('close', function (code) {
-      if (!reported) next(code === 0 ? null : new Error(name + ' failed: ' + code));
-    });
   }
 
   ['blocks', 'transactions'].forEach(function (collection) {
