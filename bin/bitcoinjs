@@ -11,8 +11,8 @@ if (!command || command === "--help" || command === "-h") {
   command = "help";
 }
 
-// Only the database import and export commands use these dependencies.
-if (command === "bch-import" || command === "bch-export") {
+// Only export uses these dependencies.
+if (command === "bch-export") {
   var Step = require('step');
   var logger = require('../lib/logger');
 }
@@ -147,56 +147,7 @@ case "bch-export":
   break;
 
 case "bch-import":
-  function restoreCollection(collection, callback) {
-    Step(
-      function getStat() {
-        fs.stat(collection+".bson.bz2", this);
-      },
-      function extractDatabase(err, stat) {
-        if (err) {
-          if (err.errno == 2) {
-            // File not found, skip
-            logger.warn("Dump file "+collection+".bson.bz2 not found, skipping");
-            callback(null);
-            return;
-          }
-          throw err;
-        }
-        logger.info('Extracting '+collection);
-        sh("bunzip2", [collection+".bson.bz2", "--keep"], this);
-      },
-      function restoreDatabase(err) {
-        if (err) throw err;
-        logger.info('Importing '+collection);
-        sh("mongorestore",
-           ["--db", "bitcoin",
-            "--collection", collection,
-            "--drop",
-            "--indexesLast",
-            collection+".bson"],
-           // Quiet
-           { customFds: [-1, -1, -1] },
-           // Callback
-           this
-          );
-      },
-      callback
-    );
-  };
-  Step(
-    function doDumps() {
-      restoreCollection("blocks", this.parallel());
-      restoreCollection("transactions", this.parallel());
-    },
-    function finish(err) {
-      if (err) {
-        logger.error(err.stack ? err.stack : err.toString());
-        return;
-      }
-      sh("rm", ["blocks.bson", "transactions.bson", "accounts.bson"],
-         { customFds: [-1, -1, -1] });
-    }
-  );
+  importDumps();
   break;
 
 case "verify":
@@ -280,6 +231,56 @@ case "help":
 default:
   console.error("Unknown command: '"+command+"'\n" + usage);
   process.exit(1);
+}
+
+function importDumps() {
+  var remaining = 2;
+  var failed = false;
+
+  function finish(err) {
+    if (err) {
+      console.error(err.message);
+      failed = true;
+    }
+    if (--remaining === 0 && failed) process.exit(1);
+  }
+
+  function runTool(name, args, next) {
+    var child = childProcess.spawn(name, args, { stdio: 'inherit' });
+    var reported = false;
+    child.on('error', function (err) {
+      reported = true;
+      next(err);
+    });
+    child.on('close', function (code) {
+      if (!reported) next(code === 0 ? null : new Error(name + ' failed: ' + code));
+    });
+  }
+
+  ['blocks', 'transactions'].forEach(function (collection) {
+    var output = collection + '.bson';
+    var archive = output + '.bz2';
+    fs.stat(archive, function (err) {
+      if (err && err.code === 'ENOENT') {
+        console.warn('Dump file ' + archive + ' not found, skipping');
+        return finish();
+      }
+      if (err) return finish(err);
+      fs.lstat(output, function (err) {
+        if (!err) return finish(new Error('Refusing to overwrite ' + output));
+        if (err.code !== 'ENOENT') return finish(err);
+        runTool('bunzip2', ['--keep', archive], function (err) {
+          if (err) return finish(err);
+          runTool('mongorestore', ['--db', 'bitcoin', '--collection', collection,
+                  '--drop', '--indexesLast', output], function (err) {
+            if (err) return finish(err);
+            // Only remove the file extracted for this successful restore.
+            fs.unlink(output, finish);
+          });
+        });
+      });
+    });
+  });
 }
 
 function runForever(args) {
