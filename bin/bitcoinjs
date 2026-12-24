@@ -203,46 +203,34 @@ case "verify":
   break;
 
 case "test":
-  Step(
-    function findVows() {
-      var callback = this;
-      var vowsBin = path.resolve(__dirname, "../node_modules/vows/bin/vows");
-      var found = false;
-      
-      if (isExecutable(vowsBin)) {
-        callback(null, vowsBin);
-      } else {
-        childProcess.exec('which vows', function (err, vowsBin) {
-          if (err) {
-            callback(err);
-            return;
-          }
-          console.log('OUT', !!vowsBin, path.existsSync(vowsBin));
-          if (vowsBin && path.existsSync(vowsBin)) {
-            callback(null, vowsBin);
-          } else {
-            callback("Not found, please install using "
-                     + "'npm install -g vows'");
-          }
-        });
-      }
-    },
-    function executeTests(err, vowsBin) {
-      if (err) {
-        logger.error("Error loading vows: "+
-                     (err.stack ? err.stack : err.toString()));
-        return;
-      }
-      var testDir = path.resolve(__dirname, "../test/");
-      var testCases = fs.readdirSync(testDir);
-      testCases = testCases.map(function (p) {
-        if (p.substr(-3) !== '.js') return '';
-        return testDir + "/" + p;
-      });
-      args.unshift('--spec');
-      sh(vowsBin, testCases.concat(args));
-    }
-  );
+  var testDir = path.resolve(__dirname, "../test");
+  var testCases = fs.readdirSync(testDir).sort().filter(function (name) {
+    return /\.js$/.test(name) && fs.statSync(path.join(testDir, name)).isFile();
+  }).map(function (name) {
+    return path.join(testDir, name);
+  });
+
+  if (!testCases.length) {
+    console.error("No JavaScript tests found in " + testDir);
+    process.exit(1);
+  }
+
+  var vowsBin = path.resolve(__dirname, "../node_modules/vows/bin/vows");
+  var runner = "vows";
+  if (!args.length) args.push("--spec");
+  if (fs.existsSync(vowsBin)) {
+    runner = process.execPath;
+    args.unshift(vowsBin);
+  }
+
+  var tests = childProcess.spawn(runner, args.concat(testCases), { stdio: "inherit" });
+  tests.on("error", function (err) {
+    console.error("Cannot start Vows: " + err.message);
+    process.exit(1);
+  });
+  tests.on("exit", function (code) {
+    process.exit(code === null ? 1 : code);
+  });
   break;
 
 case "setup":
@@ -291,15 +279,6 @@ default:
   logger.error("Unknown command: '"+command+"'");
   util.puts(usage);
 }
-
-function isExecutable(path) {
-  try {
-    var stat = fs.lstatSync(path);
-    // TODO: Actually check the file permissions for +x
-    return true;
-  } catch (err) {}
-  return false;
-};
 
 function sh(command, args, opts, callback) {
   if ("function" === typeof args) {
