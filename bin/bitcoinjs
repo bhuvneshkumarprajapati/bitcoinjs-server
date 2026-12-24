@@ -246,10 +246,36 @@ case "test":
   break;
 
 case "setup":
-  var npm = require('npm');
-  process.chdir(path.resolve(__dirname, "../mods/", process.argv[process.argv.length - 1]));
-  sh("npm",
-     ["install"]);
+  if (args.length !== 1 || !args[0] || args[0] === "." || args[0] === ".." ||
+      path.basename(args[0]) !== args[0]) {
+    console.error("Usage: bitcoinjs setup <modname>");
+    process.exit(1);
+  }
+
+  var modsDir = path.resolve(__dirname, "../mods");
+  var modDir = path.resolve(modsDir, args[0]);
+  try {
+    if (path.dirname(modDir) !== modsDir ||
+        !fs.statSync(path.join(modDir, "package.json")).isFile()) {
+      throw new Error("Invalid mod");
+    }
+  } catch (err) {
+    console.error("Cannot find package.json for mod " + args[0]);
+    process.exit(1);
+  }
+
+  var install = childProcess.spawn("npm", ["install"], {
+    cwd: modDir,
+    stdio: "inherit",
+    shell: process.platform === "win32"
+  });
+  install.on("error", function (err) {
+    console.error("Cannot start npm: " + err.message);
+    process.exit(1);
+  });
+  install.on("exit", function (code) {
+    process.exit(code === null ? 1 : code);
+  });
   break;
 
 case "make-man":
