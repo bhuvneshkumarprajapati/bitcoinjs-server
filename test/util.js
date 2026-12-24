@@ -10,6 +10,45 @@ var logger = require('../lib/logger');
 logger.disable();
 
 vows.describe('Bitcoin Utils').addBatch({
+  'Keyed callback queues': {
+    'accept keys inherited from Object.prototype': function () {
+      var seen = [];
+      var enqueue = Util.createSynchrotron(function (next, name) {
+        seen.push(name);
+        next();
+      });
+      ['constructor', 'toString', '__proto__'].forEach(function (key) {
+        enqueue(key, key);
+      });
+      assert.deepEqual(seen, ['constructor', 'toString', '__proto__']);
+    },
+    'advance each key once per job while other keys run independently': function () {
+      var seen = [], callbacks = {};
+      var enqueue = Util.createSynchrotron(function (next, name) {
+        seen.push(name);
+        callbacks[name] = next;
+      });
+      enqueue('a', 'first');
+      enqueue('a', 'second');
+      enqueue('a', 'third');
+      enqueue('b', 'other');
+      assert.deepEqual(seen, ['first', 'other']);
+      callbacks.first();
+      callbacks.first();
+      assert.deepEqual(seen, ['first', 'other', 'second']);
+      callbacks.second();
+      callbacks.third();
+      callbacks.other();
+      enqueue('a', 'last');
+      callbacks.second();
+      enqueue('a', 'waiting');
+      assert.deepEqual(seen, ['first', 'other', 'second', 'third', 'last']);
+      callbacks.last();
+      assert.equal(seen[5], 'waiting');
+      callbacks.waiting();
+    }
+  },
+
   'A Bitcoin address': {
     topic: "12c6DSiU4Rq3P4ZxziKxzrL5LmMBrzjrJX",
     'is decoded correctly': function (topic) {
