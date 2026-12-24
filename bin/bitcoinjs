@@ -33,6 +33,20 @@ var usage = "usage: bitcoinjs <command> [<args>] ...\n" +
   "You can run 'bitcoinjs help <command>' to get help with a command.\n"+
   "Or run 'bitcoinjs help help' for an overview.\n";
 
+function runForever(args) {
+  var manager = path.resolve(__dirname, "../node_modules/forever/bin/forever");
+  var child = childProcess.spawn(process.execPath, [manager].concat(args), {
+    stdio: "inherit"
+  });
+  child.on("error", function (err) {
+    console.error("Cannot start forever: " + err.message);
+    process.exit(1);
+  });
+  child.on("exit", function (code) {
+    process.exit(code === null ? 1 : code);
+  });
+}
+
 switch (command) {
 case "run":
   // This modifies the argv array such that we simulate calling the start
@@ -55,7 +69,7 @@ case "start":
   }
   // Finally, we'll add the start action to the beginning
   args.unshift("start");
-  sh(__dirname + "/../node_modules/forever/bin/forever", args);
+  runForever(args);
   break;
 
 case "stop":
@@ -65,9 +79,11 @@ case "status":
   if (command == "status") {
     command = "list";
   }
-  args.push(path.resolve(__dirname, '../daemon/start.js'));
+  if (command !== "list") {
+    args.push(path.resolve(__dirname, '../daemon/start.js'));
+  }
   args.unshift(command);
-  sh(__dirname + "/../node_modules/forever/bin/forever", args);
+  runForever(args);
   break;
 
 case "rpc":
