@@ -9,6 +9,10 @@ var Settings = require('../lib/settings').Settings;
 
 var mods = [];
 
+function validPort(port) {
+  return port >= 0 && port <= 65535 && port % 1 === 0;
+}
+
 var getConfig = exports.getConfig = function getConfig(initConfig) {
   if ("object" !== typeof initConfig) {
     initConfig = {};
@@ -192,7 +196,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
   }
   if (opts.port) {
     opts.port = +opts.port;
-    if (opts.port > 65535 || opts.port < 0) {
+    if (!validPort(opts.port)) {
       logger.error('Invalid port setting: "'+opts.port+'"');
     } else {
       cfg.network.port = opts.port;
@@ -208,7 +212,7 @@ var getConfig = exports.getConfig = function getConfig(initConfig) {
   }
   if (opts.rpcport) {
     opts.rpcport = +opts.rpcport;
-    if (opts.port > 65535 || opts.port < 0) {
+    if (!validPort(opts.rpcport)) {
       logger.error('Invalid port setting: "'+opts.rpcport+'"');
     } else {
       cfg.jsonrpc.port = opts.rpcport;
