@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 
+if (process.argv.length < 3) {
+  console.error("Usage: bitcoinjs rpc <rpcmethod> [rpcparam1 rpcparam2 ...]");
+  process.exit(1);
+}
+
 var util = require('util');
 
 var logger = require('../lib/logger');
@@ -18,12 +23,6 @@ var RpcClient = require('jsonrpc2').Client;
 var rpc = new RpcClient(cfg.jsonrpc.port, cfg.jsonrpc.host,
                         cfg.jsonrpc.username, cfg.jsonrpc.password);
 
-if (process.argv.length < 3) {
-  logger.error("No RPC method specified!");
-  console.log("Usage: node daemon/cli.js <rpcmethod> [rpcparam1 rpcparam2 ...]");
-  process.exit(1);
-}
-
 var params = process.argv.slice(3).map(function (param) {
   var value;
   try {
@@ -40,5 +39,5 @@ rpc.call(process.argv[2], params, function (err, result) {
                  (err.stack ? err.stack : util.inspect(err)));
     process.exit(1);
   }
-  util.puts(util.inspect(result, false, null));
+  console.log(util.inspect(result, false, null));
 });
